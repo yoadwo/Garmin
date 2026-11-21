@@ -5,7 +5,7 @@ Complete and verify each step before starting the next one.
 - [x] 1. Create a time-only watch face showing the hour and minute as large numeric digits. ~~Evaluate whether custom digit assets are needed.~~ Suunto custom font is saved in the fonts directory and referenced in the fonts XML as `SuuntoDigits`.
 - [x] 2. Add the date at the top.
 - [x] 3. Add the battery number and percentage at the bottom. Icon Needed.
-- [ ] 4. Add a bar that fills according to the battery level.
+- [x] 4. Add a bar that fills according to the battery level.
 - [ ] 5. Add two red stripes in the correct location, using the background image or separate drawables as appropriate.
 - [ ] 6. Read calories and active minute times, and present them on the stripes.
 - [ ] 7. Add blue and green color palettes and allow users to switch between them.

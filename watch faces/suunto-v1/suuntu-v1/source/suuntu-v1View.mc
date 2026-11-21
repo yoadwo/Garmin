@@ -8,6 +8,8 @@ import Toybox.WatchUi;
 
 class suuntu_v1View extends WatchUi.WatchFace {
 
+    private var _minuteFont as WatchUi.FontResource?;
+
     function initialize() {
         WatchFace.initialize();
     }
@@ -15,6 +17,16 @@ class suuntu_v1View extends WatchUi.WatchFace {
     // Load your resources here
     function onLayout(dc as Dc) as Void {
         setLayout(Rez.Layouts.WatchFace(dc));
+
+        _minuteFont = WatchUi.loadResource(Rez.Fonts.SuuntoDigitsLarge) as WatchUi.FontResource;
+        var minuteLabel = View.findDrawableById("MinuteLabel") as Text;
+        var textHeight = dc.getFontHeight(_minuteFont as WatchUi.FontResource);
+        // The watch-face view owns the layout labels, so it provides the cached stripe bounds once after layout.
+        var redStripes = View.findDrawableById("RedStripes") as RedStripes;
+        redStripes.setMinuteBounds(
+            minuteLabel.locY - (textHeight / 2),
+            minuteLabel.locY + (textHeight / 2)
+        );
     }
 
     // Called when this View is brought to the foreground. Restore
@@ -36,7 +48,6 @@ class suuntu_v1View extends WatchUi.WatchFace {
             }
         }
 
-        var hourColor = Application.Properties.getValue("ForegroundColor") as Lang.Number;
         var dateInfo = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
         var dateLabel = View.findDrawableById("DateLabel") as Text;
         var hourLabel = View.findDrawableById("HourLabel") as Text;
@@ -48,8 +59,10 @@ class suuntu_v1View extends WatchUi.WatchFace {
             dateInfo.day
         ]).toUpper());
         hourLabel.setText(hours.format("%02d"));
-        hourLabel.setColor(hourColor);
+        hourLabel.setColor(0xFF3E2B);
         minuteLabel.setText(clockTime.min.format("%02d"));
+        minuteLabel.setColor(Graphics.COLOR_WHITE);
+
         batteryLabel.setText(Lang.format("$1$%", [
             System.getSystemStats().battery.format("%.0f")
         ]));

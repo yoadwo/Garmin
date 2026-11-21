@@ -1,33 +1,39 @@
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.Math;
 import Toybox.WatchUi;
 
 class RedStripes extends WatchUi.Drawable {
 
-    // Places the end of the rectangular gradient beside the first curved sample.
-    private const GRADIENT_END_PERCENT = 82;
-    // Provides enough samples to preserve the curved right edge.
-    private const CURVE_SAMPLE_COUNT = 16;
-    // Uses multiple rectangles only across the flat gradient section.
-    private const GRADIENT_STRIP_COUNT = 48;
     // Sets the gradient's dark edge next to the minute digits.
-    private const LEFT_GRADIENT_COLOR = 0x1A110D;
-    // Sets the gradient's lighter edge at the curved right side.
+    private const LEFT_GRADIENT_COLOR = 0x210A08;
+    // Sets the gradient's lighter edge at the right edge of the screen.
     private const RIGHT_GRADIENT_COLOR = 0x621D19;
-    // Defines the percentage scale used to convert layout constants into pixels.
-    private const PERCENT_SCALE = 100;
-    // Places the straight left edge beside the two right-side metric columns.
-    private const LEFT_EDGE_PERCENT = 52;
-    // Defines the watch-face circle center used to curve the right edge.
-    private const CIRCLE_CENTER_PERCENT = 50;
-    // Sets the right edge to the watch-face circle's edge.
-    private const CIRCLE_RADIUS_PERCENT = 50;
-    // Keeps the separator only a few pixels thick.
-    private const SEPARATOR_THICKNESS_PIXELS = 3;
+    // Places the left edge one quarter of the right minute digit over the two-digit pair.
+    private const LEFT_EDGE_PERCENT = 40;
+    // Keeps the separator thin enough to read as a delicate broken line.
+    private const SEPARATOR_THICKNESS_PIXELS = 1;
+    // Makes the separator visibly dotted instead of a continuous black stripe.
+    private const SEPARATOR_DASH_LENGTH = 6;
+    // Leaves equal-sized gaps between separator dash marks.
+    private const SEPARATOR_GAP_LENGTH = 6;
+    // Quantizes red into wider 16-bit-friendly steps; green uses half the step.
+    private const STEP_R = 8;
+    // Quantizes green into 16-bit-friendly steps.
+    private const STEP_G = 4;
+    // Quantizes blue into wider 16-bit-friendly steps.
+    private const STEP_B = 8;
+
+    // Repeated 4x4 Bayer threshold pattern for a compact dithered strip.
+    private const BAYER = [
+        0, 8, 2, 10,
+        12, 4, 14, 6,
+        3, 11, 1, 9,
+        15, 7, 13, 5
+    ];
 
     private var _minuteTop = 0;
     private var _minuteBottom = 0;
+    private var _panel = null;
 
     function initialize() {
         Drawable.initialize({
@@ -36,71 +42,77 @@ class RedStripes extends WatchUi.Drawable {
     }
 
     function setMinuteBounds(top as Number, bottom as Number) as Void {
-        _minuteTop = top;
-        _minuteBottom = bottom;
+        if (top != _minuteTop || bottom != _minuteBottom) {
+            _minuteTop = top;
+            _minuteBottom = bottom;
+            _panel = null;
+        }
+    }
+
+    // Builds the cached panel once after layout or after the system reclaims it.
+    function buildPanel(dc as Dc) as Void {
+        var width = dc.getWidth();
+        var leftX = (width * LEFT_EDGE_PERCENT) / 100;
+        var panelWidth = width - leftX;
+        var panelHeight = _minuteBottom - _minuteTop;
+
+        if (panelWidth <= 1 || panelHeight <= 0) {
+            _panel = null;
+            return;
+        }
+
+        _panel = buildBufferedPanel(panelWidth, panelHeight);
     }
 
     function draw(dc as Dc) as Void {
         var width = dc.getWidth();
-        var height = dc.getHeight();
-        var leftX = (width * LEFT_EDGE_PERCENT) / PERCENT_SCALE;
-        var topY = _minuteTop;
-        var bottomY = _minuteBottom;
-        var separatorY = (topY + bottomY) / 2;
-        var centerX = (width * CIRCLE_CENTER_PERCENT) / PERCENT_SCALE;
-        var centerY = (height * CIRCLE_CENTER_PERCENT) / PERCENT_SCALE;
-        var radius = ((width < height ? width : height) * CIRCLE_RADIUS_PERCENT) / PERCENT_SCALE;
-        var thickness = SEPARATOR_THICKNESS_PIXELS;
+        var leftX = (width * LEFT_EDGE_PERCENT) / 100;
+        var panelWidth = width - leftX;
+        var panelHeight = _minuteBottom - _minuteTop;
 
-        drawGradientBand(
-            dc,
-            leftX,
-            topY,
-            separatorY,
-            width
-        );
-        drawGradientBand(
-            dc,
-            leftX,
-            separatorY,
-            bottomY,
-            width
-        );
+        if (panelWidth <= 1 || panelHeight <= 0) {
+            return;
+        }
 
-        var gradientEndX = (width * GRADIENT_END_PERCENT) / PERCENT_SCALE;
-        drawCurvedBand(
-            dc,
-            gradientEndX,
-            topY,
-            separatorY,
-            centerX,
-            centerY,
-            radius
-        );
-        drawCurvedBand(
-            dc,
-            gradientEndX,
-            separatorY,
-            bottomY,
-            centerX,
-            centerY,
-            radius
-        );
+        var panelBitmap = null;
+        if (_panel != null) {
+            panelBitmap = (_panel as Graphics.BufferedBitmapReference).get();
+        }
 
+        // The system can reclaim buffered memory, so rebuild after a reclaim.
+        if (panelBitmap == null) {
+            buildPanel(dc);
+            if (_panel != null) {
+                panelBitmap = (_panel as Graphics.BufferedBitmapReference).get();
+            }
+        }
+
+        if (panelBitmap != null) {
+            dc.drawBitmap(leftX, _minuteTop, panelBitmap as Graphics.BufferedBitmap);
+        }
+
+        var separatorY = (_minuteTop + _minuteBottom) / 2;
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(thickness);
-        dc.drawLine(leftX, separatorY, width - 1, separatorY);
+        dc.setPenWidth(SEPARATOR_THICKNESS_PIXELS);
+        var segmentStart = leftX;
+        while (segmentStart < width) {
+            var segmentEnd = segmentStart + SEPARATOR_DASH_LENGTH;
+            if (segmentEnd > width) {
+                segmentEnd = width - 1;
+            }
+            dc.drawLine(segmentStart, separatorY, segmentEnd, separatorY);
+            segmentStart += SEPARATOR_DASH_LENGTH + SEPARATOR_GAP_LENGTH;
+        }
     }
 
-    private function drawGradientBand(
-        dc as Dc,
-        leftX as Number,
-        topY as Number,
-        bottomY as Number,
-        width as Number
-    ) as Void {
-        var gradientEndX = (width * GRADIENT_END_PERCENT) / PERCENT_SCALE;
-        var bandWidth = gradientEndX - leftX;
+    private function buildBufferedPanel(panelWidth as Number, panelHeight as Number) as Graphics.BufferedBitmapReference {
+        var stripReference = Graphics.createBufferedBitmap({
+            :width => panelWidth,
+            :height => 4
+        });
+        var strip = stripReference.get() as Graphics.BufferedBitmap;
+        var stripDc = strip.getDc();
+
         var leftRed = (LEFT_GRADIENT_COLOR >> 16) & 0xFF;
         var leftGreen = (LEFT_GRADIENT_COLOR >> 8) & 0xFF;
         var leftBlue = LEFT_GRADIENT_COLOR & 0xFF;
@@ -108,52 +120,42 @@ class RedStripes extends WatchUi.Drawable {
         var rightGreen = (RIGHT_GRADIENT_COLOR >> 8) & 0xFF;
         var rightBlue = RIGHT_GRADIENT_COLOR & 0xFF;
 
-        // Draw narrow rectangles with interpolated colors to approximate the horizontal gradient.
-        for (var i = 0; i < GRADIENT_STRIP_COUNT; i++) {
-            var progress = i.toFloat() / (GRADIENT_STRIP_COUNT - 1).toFloat();
-            var stripLeft = (leftX + (bandWidth * i) / GRADIENT_STRIP_COUNT).toNumber();
-            var stripRight = (leftX + (bandWidth * (i + 1)) / GRADIENT_STRIP_COUNT).toNumber();
-            var red = leftRed + ((rightRed - leftRed).toFloat() * progress).toNumber();
-            var green = leftGreen + ((rightGreen - leftGreen).toFloat() * progress).toNumber();
-            var blue = leftBlue + ((rightBlue - leftBlue).toFloat() * progress).toNumber();
-            var color = (red << 16) | (green << 8) | blue;
-            dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(stripLeft, topY, stripRight - stripLeft + 1, bottomY - topY);
-        }
-    }
+        // The 4-pixel-high strip repeats the same Bayer pattern across every 4 rows.
+        for (var x = 0; x < panelWidth; x++) {
+            var progress = x.toFloat() / (panelWidth - 1).toFloat();
+            var red = leftRed + ((rightRed - leftRed).toFloat() * progress);
+            var green = leftGreen + ((rightGreen - leftGreen).toFloat() * progress);
+            var blue = leftBlue + ((rightBlue - leftBlue).toFloat() * progress);
 
-    private function drawCurvedBand(
-        dc as Dc,
-        startX as Number,
-        topY as Number,
-        bottomY as Number,
-        centerX as Number,
-        centerY as Number,
-        radius as Number
-    ) as Void {
-        var points = new Array<[Numeric, Numeric]>[CURVE_SAMPLE_COUNT + 2];
-        points[0] = [startX, topY];
-
-        for (var i = 0; i < CURVE_SAMPLE_COUNT; i++) {
-            var progress = i.toFloat() / (CURVE_SAMPLE_COUNT - 1).toFloat();
-            var y = topY + ((bottomY - topY) * progress);
-            points[i + 1] = [getCurveX(centerX, centerY, radius, y), y];
+            for (var y = 0; y < 4; y++) {
+                var threshold = (BAYER[y * 4 + (x % 4)].toFloat() + 0.5) / 16.0;
+                var color = (dither(red, STEP_R, threshold) << 16)
+                    | (dither(green, STEP_G, threshold) << 8)
+                    | dither(blue, STEP_B, threshold);
+                stripDc.setColor(color, Graphics.COLOR_TRANSPARENT);
+                stripDc.drawPoint(x, y);
+            }
         }
 
-        points[CURVE_SAMPLE_COUNT + 1] = [startX, bottomY];
-        dc.setColor(RIGHT_GRADIENT_COLOR, Graphics.COLOR_TRANSPARENT);
-        dc.fillPolygon(points);
+        var panelReference = Graphics.createBufferedBitmap({
+            :width => panelWidth,
+            :height => panelHeight
+        });
+        var panel = panelReference.get() as Graphics.BufferedBitmap;
+        var panelDc = panel.getDc();
+
+        for (var panelY = 0; panelY < panelHeight; panelY += 4) {
+            panelDc.drawBitmap(0, panelY, strip);
+        }
+
+        return panelReference;
     }
 
-    private function getCurveX(
-        centerX as Number,
-        centerY as Number,
-        radius as Number,
-        y as Numeric
-    ) as Float {
-        var dy = y - centerY;
-        var radicand = radius * radius - dy * dy;
-        var dx = radicand < 0 ? 0.0 : Math.sqrt(radicand).toFloat();
-        return centerX.toFloat() + dx;
+    // Rounds a channel toward the next or previous step using its Bayer threshold.
+    private function dither(value as Float, step as Number, threshold as Float) as Number {
+        var base = (value / step).toNumber() * step;
+        var fraction = (value - base) / step;
+        var result = fraction > threshold ? base + step : base;
+        return result > 255 ? 255 : result;
     }
 }

@@ -27,6 +27,7 @@ class suuntu_v1View extends WatchUi.WatchFace {
             minuteLabel.locY - (textHeight / 2),
             minuteLabel.locY + (textHeight / 2)
         );
+        redStripes.buildPanel(dc);
     }
 
     // Called when this View is brought to the foreground. Restore

@@ -13,6 +13,8 @@ Inspired by the Suunto 2 model. See the original photo in the resources director
 
 ## Logic Layer Instructions
 
+1. Generated bitmaps can be built at runtime with `Graphics.createBufferedBitmap`; draw into the bitmap's DC, then display it with `dc.drawBitmap`. Keep the `BufferedBitmapReference` and rebuild the bitmap if its buffer has been reclaimed. Use [source/RedStripes.mc](source/RedStripes.mc) as the example: it generates a dithered gradient strip and repeats it into a cached panel.
+
 ## UI Layer instructions
 
 3. Use `resources/layouts/layout.xml` for simple, static UI layout: labels and drawables, their positions, fonts, justification, and fixed colors. Prefer anchors such as `center` and percentages for positions that should scale across displays. Layout XML does not support arbitrary calculations or expressions; keep dynamic values and behavior in Monkey C, but avoid drawing simple static UI directly in code.

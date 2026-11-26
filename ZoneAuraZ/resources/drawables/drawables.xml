@@ -1,5 +1,6 @@
 <drawables xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-    <bitmap id="LauncherIcon" filename="launcher_icon.svg" dithering="none" />
+    <!-- <bitmap id="LauncherIcon" filename="launcher_icon.svg" dithering="none" /> -->
+    <bitmap id="LauncherIcon" filename="aura-launcher.svg" dithering="none" />
     <bitmap id="Zone1" filename="aura-454/zone1-454-v1.png" dithering="none" automaticPalette="false" />
     <bitmap id="Zone2" filename="aura-454/zone2-454-v1.png" dithering="none" automaticPalette="false" />
     <bitmap id="Zone3" filename="aura-454/zone3-454-v1.png" dithering="none" automaticPalette="false" />

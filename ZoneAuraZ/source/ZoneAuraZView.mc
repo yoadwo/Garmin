@@ -14,7 +14,6 @@ class ZoneAuraZView extends WatchUi.DataField {
     hidden var hasLoggedThresholds as Lang.Boolean;
 
     function initialize() {
-        System.println("[ZoneAuraZ] DataField.initialize");
         DataField.initialize();
         currentZone = 0;
         zoneBitmaps = [
@@ -29,18 +28,14 @@ class ZoneAuraZView extends WatchUi.DataField {
     }
 
     function onLayout(dc as Graphics.Dc) as Void {
-        System.println("[ZoneAuraZ] DataField.onLayout");
     }
 
     function onShow() as Void {
-        System.println("[ZoneAuraZ] DataField.onShow");
     }
 
     function compute(info as Activity.Info) as Void {
-        System.println("[ZoneAuraZ] DataField.compute");
         var heartRate = info.currentHeartRate;
         if (heartRate == null) {
-            System.println("[ZoneAuraZ] No current heart rate");
             currentZone = 0;
             return;
         }
@@ -48,14 +43,22 @@ class ZoneAuraZView extends WatchUi.DataField {
         var sportInfo = UserProfile.getCurrentSport2();
         var zoneThresholds = UserProfile.getHeartRateZones2(sportInfo[0] as Activity.Sport);
         if (zoneThresholds == null || zoneThresholds.size() < 6) {
-            System.println("[ZoneAuraZ] Heart-rate zone thresholds unavailable");
             currentZone = 0;
             return;
         }
 
+        logActivityDetails(sportInfo[0] as Activity.Sport, zoneThresholds);
+        setCurrentZone(heartRate, zoneThresholds);
+
+    }
+
+    private function logActivityDetails(
+        sport as Activity.Sport,
+        zoneThresholds as Lang.Array<Lang.Number>
+    ) as Void {
         if (!hasLoggedThresholds) {
             System.println(
-                "[ZoneAuraZ] Sport=" + sportInfo[0].toString() +
+                "[ZoneAuraZ] Sport=" + sport.toString() +
                 "; HR thresholds=" + zoneThresholds[0].toString() + "," +
                 zoneThresholds[1].toString() + "," + zoneThresholds[2].toString() + "," +
                 zoneThresholds[3].toString() + "," + zoneThresholds[4].toString() + "," +
@@ -63,7 +66,12 @@ class ZoneAuraZView extends WatchUi.DataField {
             );
             hasLoggedThresholds = true;
         }
+    }
 
+    private function setCurrentZone(
+        heartRate as Lang.Number,
+        zoneThresholds as Lang.Array<Lang.Number>
+    ) as Void {
         if (heartRate <= zoneThresholds[1]) {
             currentZone = 1;
         } else if (heartRate <= zoneThresholds[2]) {
@@ -75,8 +83,6 @@ class ZoneAuraZView extends WatchUi.DataField {
         } else {
             currentZone = 5;
         }
-
-        System.println("[ZoneAuraZ] Heart rate=" + heartRate.toString() + " bpm; zone=" + currentZone.toString());
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
@@ -87,6 +93,10 @@ class ZoneAuraZView extends WatchUi.DataField {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
 
+        drawAura(dc);
+    }
+
+    private function drawAura(dc as Graphics.Dc) as Void {
         if (currentZone < 1 || currentZone > 5) {
             return;
         }
@@ -94,13 +104,24 @@ class ZoneAuraZView extends WatchUi.DataField {
         var bitmap = zoneBitmaps[currentZone - 1];
         var width = dc.getWidth();
         var height = dc.getHeight();
+        var label = "Z" + currentZone.toString();
+        var labelHeight = dc.getFontHeight(Graphics.FONT_SMALL);
+        var labelGap = 4;
+        var availableHeight = height - labelHeight - labelGap;
         var size = width;
-        if (height < size) {
-            size = height;
+        if (availableHeight < size) {
+            size = availableHeight;
         }
 
         var x = (width - size) / 2;
-        var y = (height - size) / 2;
+        var y = (height - size - labelHeight - labelGap) / 2;
         dc.drawScaledBitmap(x, y, size, size, bitmap);
+        dc.drawText(
+            width / 2,
+            y + size + labelGap,
+            Graphics.FONT_SMALL,
+            label,
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
     }
 }

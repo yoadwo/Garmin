@@ -48,8 +48,7 @@ class ZoneAuraZView extends WatchUi.DataField {
         }
 
         logActivityDetails(sportInfo[0] as Activity.Sport, zoneThresholds);
-        setCurrentZone(heartRate, zoneThresholds);
-
+        currentZone = Utils.setCurrentZone(heartRate, zoneThresholds);
     }
 
     private function logActivityDetails(
@@ -65,23 +64,6 @@ class ZoneAuraZView extends WatchUi.DataField {
                 zoneThresholds[5].toString()
             );
             hasLoggedThresholds = true;
-        }
-    }
-
-    private function setCurrentZone(
-        heartRate as Lang.Number,
-        zoneThresholds as Lang.Array<Lang.Number>
-    ) as Void {
-        if (heartRate <= zoneThresholds[1]) {
-            currentZone = 1;
-        } else if (heartRate <= zoneThresholds[2]) {
-            currentZone = 2;
-        } else if (heartRate <= zoneThresholds[3]) {
-            currentZone = 3;
-        } else if (heartRate <= zoneThresholds[4]) {
-            currentZone = 4;
-        } else {
-            currentZone = 5;
         }
     }
 

@@ -15,8 +15,8 @@ For Monkey C and Connect IQ API details, use the [Garmin Connect IQ documentatio
 
 
 ### Logical Layer
-- The manifest minimum API is `5.2.2`. A `WatchUi.DataField` receives `Activity.Info` in `compute()`; use `info.currentHeartRate` as the current reading. Garmin does not document a direct current-zone property on `Activity.Info`.
-- To derive the active zone, use `Toybox.UserProfile.getCurrentSport2()` and pass its `Activity.Sport` result to `getHeartRateZones2(sport)`. `getCurrentSport2()` also returns the activity sub-sport. The threshold array is `[min zone 1, max zone 1, max zone 2, max zone 3, max zone 4, max zone 5]`; compare the current heart rate with its upper bounds to select zone 1-5. `getHeartRateZones2()` can return `null` on error and may return default-sport zones when no sport-specific zones are configured, so handle missing readings/thresholds and do not assume the returned values are a direct active-zone number.
+- Use the UserProfile heart-rate-zone APIs to get zone thresholds for the current sport and compare them with the current heart rate.
+- For backward compatibility, feature-detect newer APIs with Monkey C's `has` operator and fall back to older APIs. This is Garmin's documented pattern for API availability checks; see [Monkey C: Functions](https://developer.garmin.com/connect-iq/monkey-c/functions/).
 
 ### Build, Test, and Simulator Workflow
 

@@ -40,19 +40,34 @@ class ZoneAuraZView extends WatchUi.DataField {
             return;
         }
 
-        var sportInfo = UserProfile.getCurrentSport2();
-        var zoneThresholds = UserProfile.getHeartRateZones2(sportInfo[0] as Activity.Sport);
+        var zoneThresholds = getHeartRateZoneThresholds();
         if (zoneThresholds == null || zoneThresholds.size() < 6) {
             currentZone = 0;
             return;
         }
 
-        logActivityDetails(sportInfo[0] as Activity.Sport, zoneThresholds);
         currentZone = Utils.setCurrentZone(heartRate, zoneThresholds);
     }
 
+    private function getHeartRateZoneThresholds() as Lang.Array<Lang.Number> or Null {
+        if (UserProfile has :getCurrentSport2 and UserProfile has :getHeartRateZones2) {
+            var sportInfo = UserProfile.getCurrentSport2();
+            var sport = sportInfo[0] as Activity.Sport;
+            var zoneThresholds = UserProfile.getHeartRateZones2(sport);
+            if (zoneThresholds != null) {
+                logActivityDetails(sport.toString(), zoneThresholds);
+            }
+            return zoneThresholds;
+        }
+
+        var legacySport = UserProfile.getCurrentSport();
+        var legacyThresholds = UserProfile.getHeartRateZones(legacySport);
+        logActivityDetails(legacySport.toString(), legacyThresholds);
+        return legacyThresholds;
+    }
+
     private function logActivityDetails(
-        sport as Activity.Sport,
+        sport as Lang.String,
         zoneThresholds as Lang.Array<Lang.Number>
     ) as Void {
         if (!hasLoggedThresholds) {

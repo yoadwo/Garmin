@@ -4,9 +4,9 @@ The check mark means the model is listed in `manifest.xml`; it does not mean tha
 
 | Priority | Model(s) | Reason to test | API level | Screen | Supported |
 |---:|---|---|---:|---|:---:|
-| 1 | fēnix 8 AMOLED 43 mm; 47/51 mm | Core AMOLED targets; covers smaller and larger screen sizes | 6.0 | 416×416; 454×454 | |
+| 1 | fēnix 8 AMOLED 43 mm; 47/51 mm | Core AMOLED targets; covers smaller and larger screen sizes | 6.0 | 416×416; 454×454 | ✅ |
 | 1 | fēnix 9 / 9 Pro AMOLED 43/47/51 mm | Core AMOLED targets, including the 466×466 Pro 51 mm screen | 6.0 | 416×416; 454×454; 466×466 | ✅ |
-| 2 | fēnix 8 Solar 47/51 mm; fēnix 9 Pro Solar 47/51 mm | Checks fēnix MIP display variants at both sizes | 6.0 | 260×260; 280×280 | |
+| 2 | fēnix 8 Solar 47/51 mm; fēnix 9 Pro Solar 47/51 mm | Checks fēnix MIP display variants at both sizes | 6.0 | 260×260; 280×280 | ✅ |
 | 2 | Enduro 3 | Large round MIP screen; useful alongside the fēnix Solar targets | 6.0 | 280×280 | |
 | 2 | Venu 4 45 mm | Adds Venu-family coverage on API 6; screen size overlaps larger fēnix targets | 6.0 | 454×454 | |
 | 3 | Venu 3 | Sporty AMOLED model and API 5.2 legacy heart-zone API path | 5.2 | 454×454 | |

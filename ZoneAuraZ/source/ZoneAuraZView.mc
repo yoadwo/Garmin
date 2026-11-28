@@ -10,6 +10,9 @@ class ZoneAuraZView extends WatchUi.DataField {
 
     hidden var currentZone as Lang.Number;
     hidden var zoneBitmaps as Lang.Array<Graphics.BitmapReference>;
+    hidden var scaledAuraBitmap as Graphics.BufferedBitmap or Null;
+    hidden var scaledAuraZone as Lang.Number;
+    hidden var scaledAuraSize as Lang.Number;
     hidden var hasLoggedUpdate as Lang.Boolean;
     hidden var hasLoggedThresholds as Lang.Boolean;
 
@@ -23,6 +26,9 @@ class ZoneAuraZView extends WatchUi.DataField {
             Application.loadResource(Rez.Drawables.Zone4) as Graphics.BitmapReference,
             Application.loadResource(Rez.Drawables.Zone5) as Graphics.BitmapReference
         ];
+        scaledAuraBitmap = null;
+        scaledAuraZone = 0;
+        scaledAuraSize = 0;
         hasLoggedUpdate = false;
         hasLoggedThresholds = false;
     }
@@ -49,6 +55,8 @@ class ZoneAuraZView extends WatchUi.DataField {
         currentZone = Utils.setCurrentZone(heartRate, zoneThresholds);
     }
 
+    // retrieves current sport's heartrate zone thresholds
+    // using the new API if available, otherwise falling back to the legacy API
     private function getHeartRateZoneThresholds() as Lang.Array<Lang.Number> or Null {
         if (UserProfile has :getCurrentSport2 and UserProfile has :getHeartRateZones2) {
             var sportInfo = UserProfile.getCurrentSport2();
@@ -98,7 +106,6 @@ class ZoneAuraZView extends WatchUi.DataField {
             return;
         }
 
-        var bitmap = zoneBitmaps[currentZone - 1];
         var width = dc.getWidth();
         var height = dc.getHeight();
         var label = "Z" + currentZone.toString();
@@ -110,9 +117,11 @@ class ZoneAuraZView extends WatchUi.DataField {
             size = availableHeight;
         }
 
+        // Center the image and label together in the available field area.
         var x = (width - size) / 2;
         var y = (height - size - labelHeight - labelGap) / 2;
-        dc.drawScaledBitmap(x, y, size, size, bitmap);
+        // Draw the cached, already-scaled image, then its zone label.
+        dc.drawBitmap(x, y, getScaledAuraBitmap(size));
         dc.drawText(
             width / 2,
             y + size + labelGap,
@@ -120,5 +129,36 @@ class ZoneAuraZView extends WatchUi.DataField {
             label,
             Graphics.TEXT_JUSTIFY_CENTER
         );
+    }
+
+    // Reuse the prepared image while its zone and size are unchanged.
+    // Otherwise, prepare a fresh copy sized for this field and zone.
+    private function getScaledAuraBitmap(size as Lang.Number) as Graphics.BufferedBitmap {
+        if (
+            scaledAuraBitmap != null &&
+            scaledAuraZone == currentZone &&
+            scaledAuraSize == size
+        ) {
+            return scaledAuraBitmap;
+        }
+
+        scaledAuraBitmap = null;
+        var bitmapReference = Graphics.createBufferedBitmap({
+            :width => size,
+            :height => size
+        }) as Graphics.BufferedBitmapReference;
+        var bitmap = bitmapReference.get() as Graphics.BufferedBitmap;
+        bitmap.getDc().drawScaledBitmap(
+            0,
+            0,
+            size,
+            size,
+            zoneBitmaps[currentZone - 1]
+        );
+
+        scaledAuraBitmap = bitmap;
+        scaledAuraZone = currentZone;
+        scaledAuraSize = size;
+        return bitmap;
     }
 }

@@ -8,7 +8,13 @@ import Toybox.WatchUi;
 
 class ZoneAuraZView extends WatchUi.DataField {
 
+    const ZONE_LABEL_TO_HEART_RATE_GAP = 2;
+    const IMAGE_TO_TEXT_GAP = 4;
+    const CURRENT_TO_ADJACENT_HR_GAP = 8;
+
     hidden var currentZone as Lang.Number;
+    hidden var currentHeartRate as Lang.Number or Null;
+    hidden var zoneThresholds as Lang.Array<Lang.Number> or Null;
     hidden var zoneBitmaps as Lang.Array<Graphics.BitmapReference>;
     hidden var scaledAuraBitmap as Graphics.BufferedBitmap or Null;
     hidden var scaledAuraZone as Lang.Number;
@@ -19,6 +25,8 @@ class ZoneAuraZView extends WatchUi.DataField {
     function initialize() {
         DataField.initialize();
         currentZone = 0;
+        currentHeartRate = null;
+        zoneThresholds = null;
         zoneBitmaps = [
             Application.loadResource(Rez.Drawables.Zone1) as Graphics.BitmapReference,
             Application.loadResource(Rez.Drawables.Zone2) as Graphics.BitmapReference,
@@ -40,19 +48,19 @@ class ZoneAuraZView extends WatchUi.DataField {
     }
 
     function compute(info as Activity.Info) as Void {
-        var heartRate = info.currentHeartRate;
-        if (heartRate == null) {
+        currentHeartRate = info.currentHeartRate;
+        if (currentHeartRate == null) {
             currentZone = 0;
             return;
         }
 
-        var zoneThresholds = getHeartRateZoneThresholds();
+        zoneThresholds = getHeartRateZoneThresholds();
         if (zoneThresholds == null || zoneThresholds.size() < 6) {
             currentZone = 0;
             return;
         }
 
-        currentZone = Utils.setCurrentZone(heartRate, zoneThresholds);
+        currentZone = Utils.setCurrentZone(currentHeartRate, zoneThresholds);
     }
 
     // retrieves current sport's heartrate zone thresholds
@@ -98,45 +106,192 @@ class ZoneAuraZView extends WatchUi.DataField {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
 
-        drawAura(dc);
+        var previousHeartRate = getPreviousHeartRate(currentZone, zoneThresholds);
+        var nextHeartRate = getNextHeartRate(currentZone, zoneThresholds);
+        drawAura(dc, currentZone);
+        drawCenterBlock(dc, currentZone, currentHeartRate);
+        drawPrevBlock(dc, currentZone, currentHeartRate, previousHeartRate);
+        drawNextBlock(dc, currentZone, currentHeartRate, nextHeartRate);
     }
 
-    private function drawAura(dc as Graphics.Dc) as Void {
-        if (currentZone < 1 || currentZone > 5) {
+    private function getPreviousHeartRate(
+        zone as Lang.Number,
+        zoneThresholds as Lang.Array<Lang.Number> or Null
+    ) as Lang.String or Null {
+        if (
+            zone < 2 ||
+            zone > 5 ||
+            zoneThresholds == null ||
+            zoneThresholds.size() < 6
+        ) {
+            return null;
+        }
+
+        return zoneThresholds[zone - 1].toString();
+    }
+
+    private function getNextHeartRate(
+        zone as Lang.Number,
+        zoneThresholds as Lang.Array<Lang.Number> or Null
+    ) as Lang.String or Null {
+        if (
+            zone < 1 ||
+            zone > 4 ||
+            zoneThresholds == null ||
+            zoneThresholds.size() < 6
+        ) {
+            return null;
+        }
+
+        return (zoneThresholds[zone] + 1).toString();
+    }
+
+    private function drawAura(dc as Graphics.Dc, zone as Lang.Number) as Void {
+        if (zone < 1 || zone > 5) {
             return;
         }
 
-        var width = dc.getWidth();
-        var height = dc.getHeight();
-        var label = "Z" + currentZone.toString();
-        var labelHeight = dc.getFontHeight(Graphics.FONT_SMALL);
-        var labelGap = 4;
-        var availableHeight = height - labelHeight - labelGap;
-        var size = width;
-        if (availableHeight < size) {
-            size = availableHeight;
+        var size = getAuraSize(dc);
+        var x = (dc.getWidth() - size) / 2; // Find center.
+        var y = (dc.getHeight() - size - getTextBlockHeight(dc) - IMAGE_TO_TEXT_GAP) / 2; // Find center.
+        dc.drawBitmap(x, y, getScaledAuraBitmap(zone, size));
+    }
+
+    private function drawCenterBlock(
+        dc as Graphics.Dc,
+        zone as Lang.Number,
+        heartRate as Lang.Number or Null
+    ) as Void {
+        if (zone < 1 || zone > 5 || heartRate == null) {
+            return;
         }
 
-        // Center the image and label together in the available field area.
-        var x = (width - size) / 2;
-        var y = (height - size - labelHeight - labelGap) / 2;
-        // Draw the cached, already-scaled image, then its zone label.
-        dc.drawBitmap(x, y, getScaledAuraBitmap(size));
+        var zoneFont = Graphics.FONT_XTINY;
+        var heartRateFont = Graphics.FONT_LARGE;
+        var zoneFontHeight = dc.getFontHeight(zoneFont);
+        var textTop = getTextTop(dc);
+        var centerX = dc.getWidth() / 2; // Find center.
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.drawText(
-            width / 2,
-            y + size + labelGap,
-            Graphics.FONT_SMALL,
-            label,
+            centerX,
+            textTop,
+            zoneFont,
+            "Z" + zone.toString(),
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+        dc.setColor(getZoneColor(zone), Graphics.COLOR_BLACK);
+        dc.drawText(
+            centerX,
+            textTop + zoneFontHeight + ZONE_LABEL_TO_HEART_RATE_GAP,
+            heartRateFont,
+            heartRate.toString(),
             Graphics.TEXT_JUSTIFY_CENTER
         );
     }
 
+    private function drawPrevBlock(
+        dc as Graphics.Dc,
+        zone as Lang.Number,
+        heartRate as Lang.Number or Null,
+        previousHeartRate as Lang.String or Null
+    ) as Void {
+        if (zone < 2 || zone > 5 || heartRate == null || previousHeartRate == null) {
+            return;
+        }
+
+        var zoneFont = Graphics.FONT_XTINY;
+        var heartRateFont = Graphics.FONT_MEDIUM;
+        var centerX = dc.getWidth() / 2; // Find center.
+        var heartRateWidth = dc.getTextWidthInPixels(heartRate.toString(), heartRateFont);
+        var previousWidth = dc.getTextWidthInPixels(previousHeartRate, zoneFont);
+        var previousCenterX =
+            centerX - heartRateWidth / 2 - CURRENT_TO_ADJACENT_HR_GAP -
+            previousWidth / 2; // Find center.
+        var textCenterY = getTextTop(dc) + getTextBlockHeight(dc) / 2; // Find center.
+
+        dc.setColor(getZoneColor(zone - 1), Graphics.COLOR_BLACK);
+        dc.drawText(
+            previousCenterX,
+            textCenterY - dc.getFontHeight(zoneFont) / 2, // Find center.
+            zoneFont,
+            previousHeartRate,
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+    }
+
+    private function drawNextBlock(
+        dc as Graphics.Dc,
+        zone as Lang.Number,
+        heartRate as Lang.Number or Null,
+        nextHeartRate as Lang.String or Null
+    ) as Void {
+        if (zone < 1 || zone > 4 || heartRate == null || nextHeartRate == null) {
+            return;
+        }
+
+        var zoneFont = Graphics.FONT_XTINY;
+        var heartRateFont = Graphics.FONT_MEDIUM;
+        var centerX = dc.getWidth() / 2; // Find center.
+        var heartRateWidth = dc.getTextWidthInPixels(heartRate.toString(), heartRateFont);
+        var nextWidth = dc.getTextWidthInPixels(nextHeartRate, zoneFont);
+        var nextCenterX =
+            centerX + heartRateWidth / 2 + CURRENT_TO_ADJACENT_HR_GAP +
+            nextWidth / 2; // Find center.
+        var textCenterY = getTextTop(dc) + getTextBlockHeight(dc) / 2; // Find center.
+
+        dc.setColor(getZoneColor(zone + 1), Graphics.COLOR_BLACK);
+        dc.drawText(
+            nextCenterX,
+            textCenterY - dc.getFontHeight(zoneFont) / 2, // Find center.
+            zoneFont,
+            nextHeartRate,
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+    }
+
+    private function getAuraSize(dc as Graphics.Dc) as Lang.Number {
+        var availableHeight = dc.getHeight() - getTextBlockHeight(dc) - IMAGE_TO_TEXT_GAP;
+        var size = dc.getWidth();
+        if (availableHeight < size) {
+            size = availableHeight;
+        }
+        return size;
+    }
+
+    private function getTextBlockHeight(dc as Graphics.Dc) as Lang.Number {
+        return dc.getFontHeight(Graphics.FONT_TINY) +
+            dc.getFontHeight(Graphics.FONT_MEDIUM) + ZONE_LABEL_TO_HEART_RATE_GAP;
+    }
+
+    private function getTextTop(dc as Graphics.Dc) as Lang.Number {
+        var size = getAuraSize(dc);
+        var imageY =
+            (dc.getHeight() - size - getTextBlockHeight(dc) - IMAGE_TO_TEXT_GAP) / 2; // Find center.
+        return imageY + size + IMAGE_TO_TEXT_GAP;
+    }
+
+    private function getZoneColor(zone as Lang.Number) as Lang.Number {
+        if (zone == 1) {
+            return 0x808080; // Gray for zone 1.
+        } else if (zone == 2) {
+            return 0x0000FF; // Blue for zone 2.
+        } else if (zone == 3) {
+            return 0x00FF00; // Green for zone 3.
+        } else if (zone == 4) {
+            return 0xFFA500; // Orange for zone 4.
+        }
+        return 0xFF0000; // Red for zone 5.
+    }
+
     // Reuse the prepared image while its zone and size are unchanged.
     // Otherwise, prepare a fresh copy sized for this field and zone.
-    private function getScaledAuraBitmap(size as Lang.Number) as Graphics.BufferedBitmap {
+    private function getScaledAuraBitmap(
+        zone as Lang.Number,
+        size as Lang.Number
+    ) as Graphics.BufferedBitmap {
         if (
             scaledAuraBitmap != null &&
-            scaledAuraZone == currentZone &&
+            scaledAuraZone == zone &&
             scaledAuraSize == size
         ) {
             return scaledAuraBitmap;
@@ -153,11 +308,11 @@ class ZoneAuraZView extends WatchUi.DataField {
             0,
             size,
             size,
-            zoneBitmaps[currentZone - 1]
+            zoneBitmaps[zone - 1]
         );
 
         scaledAuraBitmap = bitmap;
-        scaledAuraZone = currentZone;
+        scaledAuraZone = zone;
         scaledAuraSize = size;
         return bitmap;
     }

@@ -13,18 +13,18 @@ on:
         description: Garmin model used for compilation and simulator tests
         required: true
         type: choice
-        default: fenix9pro51mm
+        default: fenix8pro47mm
         options:
           - fenix843mm
           - fenix847mm
           - fenix8pro47mm
-          - fenix943mm
-          - fenix947mm
-          - fenix9pro43mm
-          - fenix9pro47mm
-          - fenix9pro51mm
-          - fenix9prosolar47mm
-          - fenix9prosolar51mm
+          # - fenix943mm
+          # - fenix947mm
+          # - fenix9pro43mm
+          # - fenix9pro47mm
+          # - fenix9pro51mm
+          # - fenix9prosolar47mm
+          # - fenix9prosolar51mm
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     env:
-      DEVICE_ID: ${{ github.event.inputs.model || 'fenix9pro51mm' }}
+      DEVICE_ID: ${{ github.event.inputs.model || 'fenix8pro47mm' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -54,7 +54,7 @@ jobs:
         id: connectiq
         uses: DuckSoft/setup-connectiq-actions@64f7145dcd1087c262d89f5f714fa03af27b3cba
         with:
-          sdk-version: "9.2.0"
+          sdk-version: "9.3.0"
           install-simulator-dependencies: "true"
 
       - name: Create temporary developer key

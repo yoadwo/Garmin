@@ -1,0 +1,50 @@
+name: ZoneAuraZ build
+
+on:
+  push:
+    paths:
+      - "ZoneAuraZ/**"
+      - ".github/workflows/zoneauraz-build.yml"
+  pull_request:
+    paths:
+      - "ZoneAuraZ/**"
+      - ".github/workflows/zoneauraz-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ZoneAuraZ app
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Scan workflow security
+        uses: jpr5/sentinel@3001b71ad3fc6998649be5a18e39585479a3ef5b
+        with:
+          severity: high
+          fail-on-findings: false
+          fix: false
+
+      - name: Set up Connect IQ SDK
+        uses: DuckSoft/setup-connectiq-actions@64f7145dcd1087c262d89f5f714fa03af27b3cba
+        with:
+          sdk-version: "9.2.0"
+
+      - name: Create temporary developer key
+        run: |
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$RUNNER_TEMP/test-key.pem"
+          openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/test-key.pem" -out "$RUNNER_TEMP/test-key.der" -nocrypt
+
+      - name: Compile app
+        working-directory: ZoneAuraZ
+        run: >-
+          monkeyc
+          -f monkey.jungle
+          -d fenix8pro47mm
+          -o "$RUNNER_TEMP/zoneauraz.prg"
+          -y "$RUNNER_TEMP/test-key.der"

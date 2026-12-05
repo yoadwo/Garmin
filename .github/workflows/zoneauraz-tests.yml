@@ -1,33 +1,79 @@
-name: ZoneAuraZ tester action scan
+name: ZoneAuraZ tests
 
 on:
   push:
     paths:
-      - ".github/workflows/zoneauraz-tests.yml"
+      - "ZoneAuraZ/source/**"
   pull_request:
     paths:
-      - ".github/workflows/zoneauraz-tests.yml"
+      - "ZoneAuraZ/source/**"
   workflow_dispatch:
+    inputs:
+      model:
+        description: Garmin model used for compilation and simulator tests
+        required: true
+        type: choice
+        default: fenix9pro51mm
+        options:
+          - fenix843mm
+          - fenix847mm
+          - fenix8pro47mm
+          - fenix943mm
+          - fenix947mm
+          - fenix9pro43mm
+          - fenix9pro47mm
+          - fenix9pro51mm
+          - fenix9prosolar47mm
+          - fenix9prosolar51mm
 
 permissions:
   contents: read
 
 jobs:
-  scan-matco-action:
-    name: Scan Matco ConnectIQ Tester action
-    runs-on: ubuntu-latest
+  test:
+    name: Run Monkey C tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      DEVICE_ID: ${{ github.event.inputs.model || 'fenix9pro51mm' }}
     steps:
-      - name: Check out Matco action source
+      - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          repository: matco/action-connectiq-tester
-          ref: 60fd2e8179994e075d3a58c6250f32aa20e2b37b
-          path: .
-          persist-credentials: false
 
-      - name: Scan checked-out action workflows
+      - name: Scan workflow security
         uses: jpr5/sentinel@3001b71ad3fc6998649be5a18e39585479a3ef5b
         with:
-          severity: low
-          fail-on-findings: false
+          severity: high
+          fail-on-findings: true
           fix: false
+
+      - name: Check model choices against manifest
+        run: python3 .github/workflows/scripts/check-models.py
+
+      - name: Set up Connect IQ SDK and simulator
+        id: connectiq
+        uses: DuckSoft/setup-connectiq-actions@64f7145dcd1087c262d89f5f714fa03af27b3cba
+        with:
+          sdk-version: "9.2.0"
+          install-simulator-dependencies: "true"
+
+      - name: Create temporary developer key
+        run: |
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$RUNNER_TEMP/test-key.pem"
+          openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/test-key.pem" -out "$RUNNER_TEMP/test-key.der" -nocrypt
+
+      - name: Compile tests
+        working-directory: ZoneAuraZ
+        run: >-
+          monkeyc
+          -f monkey.jungle
+          -d "$DEVICE_ID"
+          -o "$RUNNER_TEMP/zoneauraz-tests.prg"
+          -y "$RUNNER_TEMP/test-key.der"
+          -t
+
+      - name: Run tests in simulator
+        working-directory: ZoneAuraZ
+        env:
+          CONNECT_IQ_HOME: ${{ steps.connectiq.outputs.sdk-path }}
+        run: bash tests/run-simulator-tests.sh "$RUNNER_TEMP/zoneauraz-tests.prg" "$DEVICE_ID"

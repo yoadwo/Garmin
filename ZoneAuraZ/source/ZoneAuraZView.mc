@@ -47,6 +47,8 @@ class ZoneAuraZView extends WatchUi.DataField {
     function onShow() as Void {
     }
 
+    // called asynchronously when the activity data changes,
+    // calculates the current zone based on the current heart rate and the sport's zone thresholds
     function compute(info as Activity.Info) as Void {
         currentHeartRate = info.currentHeartRate;
         if (currentHeartRate == null) {
